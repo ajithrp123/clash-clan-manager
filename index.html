@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12151f">
+  <title>Clan War Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">⚔️ Clash of Clans</p>
+      <h1>Clan War Manager</h1>
+      <p class="sub">Players · Accounts · Clans · Daily Wars · CWL</p>
+    </div>
+    <div class="header-actions">
+      <span id="modeBadge" class="badge">Loading…</span>
+      <button id="signOutBtn" class="btn ghost hidden" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <div id="demoBanner" class="banner hidden">
+    <strong>DEMO MODE</strong>
+    <span>Sample data is saved only in this browser (localStorage). Add your free Supabase keys in <code>config.js</code> to make it shared for all players.</span>
+    <label class="role-switch">View as
+      <select id="demoRole">
+        <option value="admin">Admin</option>
+        <option value="player">Player</option>
+      </select>
+    </label>
+    <button id="resetDemoBtn" class="btn small ghost" type="button">Reset demo data</button>
+  </div>
+
+  <!-- Auth (Supabase mode only) -->
+  <section id="authCard" class="card hidden">
+    <h2>Sign in / Register</h2>
+    <p class="muted">Every player registers once with email + password, then adds their name, WhatsApp number and Clash accounts.</p>
+    <form id="authForm" class="grid-form">
+      <label>Email <input id="authEmail" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      <label>Password <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="Minimum 6 characters"></label>
+      <div class="row">
+        <button class="btn primary" type="submit" data-auth="signin">Sign in</button>
+        <button class="btn" type="submit" data-auth="signup">Create account</button>
+      </div>
+    </form>
+    <p id="authMsg" class="msg" role="status"></p>
+  </section>
+
+  <main id="appMain" class="hidden">
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" data-tab="dashboard" class="tab active">Dashboard</button>
+      <button type="button" data-tab="players" class="tab">Players &amp; Accounts</button>
+      <button type="button" data-tab="wars" class="tab">Clans &amp; Wars</button>
+      <button type="button" data-tab="pending" class="tab">Pending Attacks <span id="pendingCount" class="pill"></span></button>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div id="stats" class="stats"></div>
+
+      <div class="card">
+        <h2>My profile</h2>
+        <p class="muted">Contact number for admins. Include country code, e.g. <code>+91 98765 43210</code> or <code>+81 90-1234-5678</code>.</p>
+        <form id="profileForm" class="grid-form">
+          <label>Your name <input id="profileName" required placeholder="e.g. Rahul"></label>
+          <label>WhatsApp number <input id="profileWhatsapp" required inputmode="tel" placeholder="+91 98765 43210"></label>
+          <div class="row">
+            <button class="btn primary" type="submit">Save profile</button>
+            <span id="profileRole" class="badge"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Active / upcoming wars</h2>
+        <div id="dashboardWars" class="list"></div>
+      </div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section id="tab-players" class="tab-panel hidden">
+      <div class="card">
+        <h2 id="accountFormTitle">Add a Clash account</h2>
+        <p class="muted">One player can add multiple accounts. Set each account War <strong>IN</strong> or <strong>OUT</strong>.</p>
+        <form id="accountForm" class="grid-form">
+          <input id="accountId" type="hidden">
+          <label id="accountOwnerWrap" class="hidden">Owner (admin only)
+            <select id="accountOwner"></select>
+          </label>
+          <label>In-game name (IGN) <input id="accountIgn" required placeholder="e.g. DragonSlayer"></label>
+          <label>Player tag <input id="accountTag" placeholder="#ABC123XYZ"></label>
+          <label>Town Hall
+            <select id="accountTh"></select>
+          </label>
+          <label>War status
+            <select id="accountStatus">
+              <option value="in">✅ IN — available for war</option>
+              <option value="out">🚫 OUT — not available</option>
+            </select>
+          </label>
+          <div class="row">
+            <button class="btn primary" type="submit">Save account</button>
+            <button id="accountCancelBtn" class="btn ghost hidden" type="button">Cancel edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>All accounts</h2>
+          <div class="filters">
+            <input id="accountSearch" type="search" placeholder="Search IGN, player, tag…">
+            <select id="accountStatusFilter">
+              <option value="">All</option>
+              <option value="in">IN only</option>
+              <option value="out">OUT only</option>
+            </select>
+          </div>
+        </div>
+        <div id="accountsList" class="list"></div>
+      </div>
+
+      <div class="card admin-only">
+        <h2>Players (admin view)</h2>
+        <p class="muted">WhatsApp numbers are visible to admins as a contact detail. In Supabase mode, normal players cannot read other players' profiles.</p>
+        <div id="playersList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- WARS -->
+    <section id="tab-wars" class="tab-panel hidden">
+      <div class="card admin-only">
+        <h2>Add clan</h2>
+        <form id="clanForm" class="grid-form">
+          <input id="clanId" type="hidden">
+          <label>Clan name <input id="clanName" required placeholder="e.g. Clan 1"></label>
+          <label>Clan tag <input id="clanTag" placeholder="#CLANTAG"></label>
+          <div class="row">
+            <button class="btn primary" type="submit">Save clan</button>
+            <button id="clanCancelBtn" class="btn ghost hidden" type="button">Cancel edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Clans</h2>
+        <div id="clansList" class="list"></div>
+      </div>
+
+      <div class="card admin-only">
+        <h2>Create war / CWL round</h2>
+        <form id="warForm" class="grid-form">
+          <input id="warId" type="hidden">
+          <label>Clan <select id="warClan" required></select></label>
+          <label>Type
+            <select id="warType">
+              <option value="daily">Daily war</option>
+              <option value="cwl">CWL</option>
+            </select>
+          </label>
+          <label>Opponent <input id="warOpponent" placeholder="Opponent clan name"></label>
+          <label>Team size
+            <select id="warTeamSize">
+              <option>5</option><option>10</option><option selected>15</option>
+              <option>20</option><option>25</option><option>30</option>
+              <option>40</option><option>50</option>
+            </select>
+          </label>
+          <label>Battle starts <input id="warStarts" type="datetime-local"></label>
+          <label>Battle ends <input id="warEnds" type="datetime-local"></label>
+          <div class="row">
+            <button class="btn primary" type="submit">Save war</button>
+            <button id="warCancelBtn" class="btn ghost hidden" type="button">Cancel edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Wars &amp; assignments</h2>
+        <p class="muted">Admins assign IN accounts to a war, then update attacks done (0–2) and stars as the war progresses.</p>
+        <div id="warsList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- PENDING -->
+    <section id="tab-pending" class="tab-panel hidden">
+      <div class="card">
+        <h2>Who has not finished attacks?</h2>
+        <p class="muted">Admins can view every assigned account that still has attacks left, filtered by war.</p>
+        <label class="inline-label">Filter by war
+          <select id="pendingWarFilter"><option value="">All wars</option></select>
+        </label>
+        <div id="pendingList" class="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <p id="globalMsg" class="msg center" role="status"></p>
+  <footer class="footer">Free-tier MVP · Cloudflare Pages + Supabase</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
